@@ -162,7 +162,7 @@ function phaseText(p) {
 
 // ── Time formatting ─────────────────────────────────────────────────────────
 function fmt(date) {
-  if (!date) return '—';
+  if (!date || isNaN(date.getTime())) return '—';
   return date.toLocaleTimeString([], {
     hour:   '2-digit',
     minute: '2-digit',
@@ -191,7 +191,7 @@ function relativeStr(diffMins) {
 // Updated to accept a base Date so we can parse times for non-today days.
 // Falls back to today if no base provided.
 function parseLocalTime(str, baseDate) {
-  if (!str) return null;
+  if (!str || str === 'false') return null;
   str = str.trim();
   const d = baseDate ? new Date(baseDate) : new Date();
   if (str.includes(' ')) {
@@ -204,6 +204,7 @@ function parseLocalTime(str, baseDate) {
     const [h, m, s] = str.split(':').map(Number);
     d.setHours(h, m, s || 0, 0);
   }
+  if (isNaN(d.getTime())) return null;
   return d;
 }
 
@@ -229,11 +230,9 @@ async function loadSunData() {
 
     const r = sunJson.results;
     sunData = {
-      sunrise: parseLocalTime(r.sunrise,              targetDate),
-      sunset:  parseLocalTime(r.sunset,               targetDate),
-      noon:    parseLocalTime(r.solar_noon,            targetDate),
-      dawn:    parseLocalTime(r.civil_twilight_begin,  targetDate),
-      dusk:    parseLocalTime(r.civil_twilight_end,    targetDate),
+      sunrise: parseLocalTime(r.sunrise,    targetDate),
+      sunset:  parseLocalTime(r.sunset,     targetDate),
+      noon:    parseLocalTime(r.solar_noon, targetDate),
     };
 
     const now         = new Date();
@@ -252,8 +251,6 @@ async function loadSunData() {
     document.getElementById('sunriseTime').textContent = fmt(sunData.sunrise);
     document.getElementById('sunsetTime').textContent  = fmt(sunData.sunset);
     document.getElementById('solarNoon').textContent   = fmt(sunData.noon);
-    document.getElementById('civilDawn').textContent   = fmt(sunData.dawn);
-    document.getElementById('civilDusk').textContent   = fmt(sunData.dusk);
     document.getElementById('dayLength').textContent   = durationStr(daylightMin);
 
     const elapsed = dayOffset === 0
@@ -356,6 +353,14 @@ let monthCache     = {};
 
 const monthCanvas = document.getElementById('monthCanvas');
 const mctx        = monthCanvas.getContext('2d');
+
+// ── Yearly overview ────────────────────────────────────────────────────────
+let yearOffset    = 0;
+let yearPanelOpen = false;
+let yearCache     = {};
+
+const yearCanvas = document.getElementById('yearCanvas');
+const yctx       = yearCanvas.getContext('2d');
 
 async function fetchMonthData(year, month) {
   const key = `${year}-${String(month).padStart(2, '0')}`;
@@ -498,6 +503,167 @@ async function loadMonthPanel() {
   }
 }
 
+// ── Yearly data fetch & chart ──────────────────────────────────────────────
+async function fetchYearData(year) {
+  const key = String(year);
+  if (yearCache[key]) return yearCache[key];
+
+  const url = `https://api.sunrisesunset.io/json?lat=${userLat}&lng=${userLon}` +
+              `&timezone=${encodeURIComponent(userTimezone)}` +
+              `&date_start=${year}-01-01&date_end=${year}-12-31`;
+
+  const res  = await fetch(url);
+  const json = await res.json();
+  if (json.status !== 'OK') throw new Error('Year data unavailable');
+
+  const results = json.results.map((r, i) => {
+    const date = new Date(year, 0, i + 1);
+    const sr = parseLocalTime(r.sunrise, date);
+    const ss = parseLocalTime(r.sunset,  date);
+    if (!sr || !ss) return null;
+    return { doy: i + 1, month: date.getMonth() + 1, day: date.getDate(), sr, ss };
+  }).filter(Boolean);
+
+  yearCache[key] = results;
+  return results;
+}
+
+function drawYearChart(data, year) {
+  const W = yearCanvas.width;
+  const H = yearCanvas.height;
+  yctx.clearRect(0, 0, W, H);
+
+  const padL = 46, padR = 16, padT = 20, padB = 36;
+  const chartW = W - padL - padR;
+  const chartH = H - padT - padB;
+  const total  = data.length;
+
+  const allMins = data.flatMap(d => [
+    d.sr.getHours() * 60 + d.sr.getMinutes(),
+    d.ss.getHours() * 60 + d.ss.getMinutes(),
+  ]);
+  const minTime = Math.max(0,    Math.floor(Math.min(...allMins) / 60) * 60 - 30);
+  const maxTime = Math.min(1440, Math.ceil( Math.max(...allMins) / 60) * 60 + 30);
+
+  const toX = (doy)  => padL + ((doy - 1) / Math.max(total - 1, 1)) * chartW;
+  const toY = (date) => {
+    const mins = date.getHours() * 60 + date.getMinutes();
+    return padT + chartH - ((mins - minTime) / (maxTime - minTime)) * chartH;
+  };
+
+  // Filled daylight band
+  yctx.beginPath();
+  data.forEach((d, i) => {
+    const x = toX(d.doy), y = toY(d.ss);
+    if (i === 0) yctx.moveTo(x, y); else yctx.lineTo(x, y);
+  });
+  for (let i = data.length - 1; i >= 0; i--) {
+    yctx.lineTo(toX(data[i].doy), toY(data[i].sr));
+  }
+  yctx.closePath();
+  const fill = yctx.createLinearGradient(padL, 0, padL + chartW, 0);
+  fill.addColorStop(0,    'rgba(255,107,53,0.12)');
+  fill.addColorStop(0.25, 'rgba(255,209,102,0.22)');
+  fill.addColorStop(0.5,  'rgba(255,209,102,0.28)');
+  fill.addColorStop(0.75, 'rgba(255,209,102,0.22)');
+  fill.addColorStop(1,    'rgba(255,107,53,0.12)');
+  yctx.fillStyle = fill;
+  yctx.fill();
+
+  // Month dividers & labels
+  const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  let doy = 0;
+  for (let m = 0; m < 12; m++) {
+    const daysInM = new Date(year, m + 1, 0).getDate();
+    if (m > 0) {
+      const x = toX(doy + 1);
+      yctx.beginPath();
+      yctx.moveTo(x, padT);
+      yctx.lineTo(x, H - padB);
+      yctx.strokeStyle = 'rgba(255,255,255,0.07)';
+      yctx.lineWidth = 1;
+      yctx.stroke();
+    }
+    const midX = toX(doy + Math.floor(daysInM / 2) + 1);
+    yctx.fillStyle  = 'rgba(245,240,232,0.28)';
+    yctx.font       = '9px "DM Mono", monospace';
+    yctx.textAlign  = 'center';
+    yctx.fillText(monthNames[m], midX, H - padB + 14);
+    doy += daysInM;
+  }
+
+  // Sunrise curve
+  yctx.beginPath();
+  data.forEach((d, i) => {
+    const x = toX(d.doy), y = toY(d.sr);
+    if (i === 0) yctx.moveTo(x, y); else yctx.lineTo(x, y);
+  });
+  yctx.strokeStyle = '#FF6B35';
+  yctx.lineWidth   = 1.5;
+  yctx.stroke();
+
+  // Sunset curve
+  yctx.beginPath();
+  data.forEach((d, i) => {
+    const x = toX(d.doy), y = toY(d.ss);
+    if (i === 0) yctx.moveTo(x, y); else yctx.lineTo(x, y);
+  });
+  yctx.strokeStyle = '#FFD166';
+  yctx.lineWidth   = 1.5;
+  yctx.stroke();
+
+  // Today marker
+  const today = new Date();
+  if (today.getFullYear() === year) {
+    const entry = data.find(d => d.month === today.getMonth() + 1 && d.day === today.getDate());
+    if (entry) {
+      const x = toX(entry.doy);
+      yctx.beginPath();
+      yctx.moveTo(x, padT);
+      yctx.lineTo(x, H - padB);
+      yctx.strokeStyle = 'rgba(255,209,102,0.65)';
+      yctx.lineWidth   = 1.5;
+      yctx.setLineDash([3, 4]);
+      yctx.stroke();
+      yctx.setLineDash([]);
+    }
+  }
+
+  // Y-axis labels + horizontal grid
+  yctx.textAlign = 'right';
+  for (let t = minTime; t <= maxTime; t += 60) {
+    const h     = Math.floor(t / 60);
+    const y     = padT + chartH - ((t - minTime) / (maxTime - minTime)) * chartH;
+    const label = h === 0 ? '12am' : h < 12 ? `${h}am` : h === 12 ? '12pm' : `${h - 12}pm`;
+    yctx.fillStyle = 'rgba(245,240,232,0.25)';
+    yctx.font      = '9px "DM Mono", monospace';
+    yctx.fillText(label, padL - 5, y + 3.5);
+    yctx.beginPath();
+    yctx.moveTo(padL, y);
+    yctx.lineTo(W - padR, y);
+    yctx.strokeStyle = 'rgba(255,255,255,0.04)';
+    yctx.lineWidth   = 1;
+    yctx.stroke();
+  }
+}
+
+async function loadYearPanel() {
+  const year = new Date().getFullYear() + yearOffset;
+  document.getElementById('yearPanelTitle').textContent = String(year);
+  document.getElementById('yearLoading').style.display  = 'block';
+  yearCanvas.classList.add('hidden');
+
+  try {
+    const data = await fetchYearData(year);
+    document.getElementById('yearLoading').style.display = 'none';
+    yearCanvas.classList.remove('hidden');
+    drawYearChart(data, year);
+  } catch (err) {
+    document.getElementById('yearLoading').textContent = 'Could not load year data';
+    console.error(err);
+  }
+}
+
 document.getElementById('monthToggleBtn').addEventListener('click', () => {
   monthPanelOpen = !monthPanelOpen;
   document.getElementById('monthPanel').classList.toggle('hidden', !monthPanelOpen);
@@ -507,6 +673,16 @@ document.getElementById('monthToggleBtn').addEventListener('click', () => {
 
 document.getElementById('prevMonth').addEventListener('click', () => { monthOffset--; loadMonthPanel(); });
 document.getElementById('nextMonth').addEventListener('click', () => { monthOffset++; loadMonthPanel(); });
+
+document.getElementById('yearToggleBtn').addEventListener('click', () => {
+  yearPanelOpen = !yearPanelOpen;
+  document.getElementById('yearPanel').classList.toggle('hidden', !yearPanelOpen);
+  document.getElementById('yearToggleArrow').classList.toggle('open', yearPanelOpen);
+  if (yearPanelOpen && userLat !== null) loadYearPanel();
+});
+
+document.getElementById('prevYear').addEventListener('click', () => { yearOffset--; loadYearPanel(); });
+document.getElementById('nextYear').addEventListener('click', () => { yearOffset++; loadYearPanel(); });
 
 // Retry button
 document.getElementById('retryBtn').addEventListener('click', init);
@@ -551,8 +727,6 @@ function refreshTimeDisplay() {
   document.getElementById('sunriseTime').textContent = fmt(sunData.sunrise);
   document.getElementById('sunsetTime').textContent  = fmt(sunData.sunset);
   document.getElementById('solarNoon').textContent   = fmt(sunData.noon);
-  document.getElementById('civilDawn').textContent   = fmt(sunData.dawn);
-  document.getElementById('civilDusk').textContent   = fmt(sunData.dusk);
   srLabel = fmt(sunData.sunrise);
   ssLabel = fmt(sunData.sunset);
 

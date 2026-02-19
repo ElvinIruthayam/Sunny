@@ -94,14 +94,7 @@
         <div class="info-chip-label">Day Length</div>
         <div class="info-chip-value" id="dayLength">—</div>
       </div>
-      <div class="info-chip">
-        <div class="info-chip-label">Civil Dawn</div>
-        <div class="info-chip-value" id="civilDawn">—</div>
-      </div>
-      <div class="info-chip">
-        <div class="info-chip-label">Civil Dusk</div>
-        <div class="info-chip-value" id="civilDusk">—</div>
-      </div>
+
     </div>
 
     <!-- Phase badge -->
@@ -126,6 +119,28 @@
         <span class="legend-dot" style="background:var(--sunrise)"></span> Sunrise
         <span class="legend-dot" style="background:var(--gold); margin-left:16px"></span> Sunset
         <span class="legend-dot" style="background:rgba(255,255,255,0.15); margin-left:16px"></span> Daylight window
+      </div>
+    </div>
+
+    <!-- Yearly overview toggle -->
+    <button class="year-toggle-btn" id="yearToggleBtn">
+      <span>📆</span> Yearly Overview
+      <span class="year-toggle-arrow" id="yearToggleArrow">▼</span>
+    </button>
+
+    <!-- Yearly overview panel -->
+    <div class="year-panel hidden" id="yearPanel">
+      <div class="year-panel-header">
+        <button class="month-nav-btn" id="prevYear">&#8592;</button>
+        <div class="year-panel-title" id="yearPanelTitle">Loading…</div>
+        <button class="month-nav-btn" id="nextYear">&#8594;</button>
+      </div>
+      <div class="year-loading" id="yearLoading">Consulting the sky…</div>
+      <canvas id="yearCanvas" width="700" height="260" class="hidden"></canvas>
+      <div class="month-legend">
+        <span class="legend-dot" style="background:var(--sunrise)"></span> Sunrise
+        <span class="legend-dot" style="background:var(--gold); margin-left:16px"></span> Sunset
+        <span class="legend-dot" style="background:rgba(255,209,102,0.2); margin-left:16px"></span> Daylight window
       </div>
     </div>
 

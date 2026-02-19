@@ -491,6 +491,86 @@ html, body {
   border-radius: 3px;
 }
 
+/* ── Year toggle button ───────────────────────────────────── */
+.year-toggle-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 100px;
+  padding: 10px 22px;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  cursor: pointer;
+  margin-top: 12px;
+  transition: background 0.2s ease, color 0.2s ease;
+  animation: fadeUp 0.8s 1.35s ease both;
+}
+
+.year-toggle-btn:hover {
+  background: rgba(255,255,255,0.1);
+  color: var(--white);
+}
+
+.year-toggle-arrow {
+  font-size: 0.6rem;
+  transition: transform 0.3s ease;
+}
+
+.year-toggle-arrow.open { transform: rotate(180deg); }
+
+/* ── Yearly overview panel ────────────────────────────────── */
+.year-panel {
+  width: 100%;
+  max-width: 720px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-top: 12px;
+  backdrop-filter: blur(16px);
+  animation: fadeUp 0.5s ease both;
+}
+
+.year-panel.hidden { display: none; }
+
+.year-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.year-panel-title {
+  font-family: 'Cinzel', serif;
+  font-size: 0.9rem;
+  letter-spacing: 0.12em;
+  color: var(--white);
+}
+
+.year-loading {
+  font-size: 0.68rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: center;
+  padding: 32px 0;
+  animation: blink 1.4s ease-in-out infinite;
+}
+
+#yearCanvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 10px;
+}
+
+#yearCanvas.hidden { display: none; }
+
 /* ── Arc canvas ───────────────────────────────────────────── */
 .arc-wrapper {
   width: 100%;
