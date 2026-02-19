@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Ra — Rise &amp; Set</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☀️</text></svg>"/>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+  <!-- Animated sky layers -->
+  <div class="sky" id="sky"></div>
+  <div class="stars" id="stars"></div>
+  <div class="horizon-glow" id="horizonGlow"></div>
+
+  <!-- Loading Screen -->
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="loading-sun"></div>
+    <div class="loading-text" id="loadingText">Summoning Ra…</div>
+  </div>
+
+  <!-- Main app -->
+  <div class="container" id="app" style="opacity:0">
+
+    <!-- Header -->
+    <header class="brand">
+      <div class="brand-name">Ra</div>
+      <div class="brand-tagline">The Eye of the Sun</div>
+    </header>
+
+    <!-- Live clock -->
+    <div class="now-ticker">
+      <span id="nowDate"></span>
+      &ensp;·&ensp;
+      <span class="now-time" id="nowTime">--:--:--</span>
+      <button class="fmt-toggle" id="fmtToggle" title="Toggle 12/24h">12h</button>
+    </div>
+
+    <!-- Location pill -->
+    <div class="location-pill" id="locationPill">
+      <div class="location-dot"></div>
+      <span id="locationText">Detecting location…</span>
+    </div>
+
+    <!-- Day navigation -->
+    <div class="day-nav">
+      <button class="day-nav-btn" id="prevDay" title="Previous day">&#8592;</button>
+      <div class="day-nav-label" id="dayNavLabel">Today</div>
+      <button class="day-nav-btn" id="nextDay" title="Next day">&#8594;</button>
+      <button class="day-nav-today hidden" id="todayBtn">Today</button>
+    </div>
+
+    <!-- Sun arc canvas -->
+    <div class="arc-wrapper">
+      <canvas id="arcCanvas" width="700" height="320"></canvas>
+    </div>
+
+    <!-- Sunrise / Sunset cards -->
+    <div class="time-cards">
+      <div class="card sunrise-card">
+        <span class="card-icon">🌅</span>
+        <div class="card-label">Sunrise</div>
+        <div class="card-time" id="sunriseTime">--:--</div>
+        <div class="card-sub" id="sunriseRelative"></div>
+      </div>
+      <div class="card sunset-card">
+        <span class="card-icon">🌇</span>
+        <div class="card-label">Sunset</div>
+        <div class="card-time" id="sunsetTime">--:--</div>
+        <div class="card-sub" id="sunsetRelative"></div>
+      </div>
+    </div>
+
+    <!-- Daylight progress bar -->
+    <div class="daylight-section">
+      <div class="daylight-label">
+        <span>☀️ Daylight elapsed</span>
+        <span id="daylightElapsed">—</span>
+      </div>
+      <div class="daylight-bar-bg">
+        <div class="daylight-bar-fill" id="daylightFill"></div>
+      </div>
+    </div>
+
+    <!-- Info chips row -->
+    <div class="info-row">
+      <div class="info-chip">
+        <div class="info-chip-label">Solar Noon</div>
+        <div class="info-chip-value" id="solarNoon">—</div>
+      </div>
+      <div class="info-chip">
+        <div class="info-chip-label">Day Length</div>
+        <div class="info-chip-value" id="dayLength">—</div>
+      </div>
+      <div class="info-chip">
+        <div class="info-chip-label">Civil Dawn</div>
+        <div class="info-chip-value" id="civilDawn">—</div>
+      </div>
+      <div class="info-chip">
+        <div class="info-chip-label">Civil Dusk</div>
+        <div class="info-chip-value" id="civilDusk">—</div>
+      </div>
+    </div>
+
+    <!-- Phase badge -->
+    <div class="phase-badge" id="phaseBadge"></div>
+
+    <!-- Monthly overview toggle -->
+    <button class="month-toggle-btn" id="monthToggleBtn">
+      <span>📅</span> Monthly Overview
+      <span class="month-toggle-arrow" id="monthToggleArrow">▼</span>
+    </button>
+
+    <!-- Monthly overview panel -->
+    <div class="month-panel hidden" id="monthPanel">
+      <div class="month-panel-header">
+        <button class="month-nav-btn" id="prevMonth">&#8592;</button>
+        <div class="month-panel-title" id="monthPanelTitle">Loading…</div>
+        <button class="month-nav-btn" id="nextMonth">&#8594;</button>
+      </div>
+      <div class="month-loading" id="monthLoading">Consulting the sky…</div>
+      <canvas id="monthCanvas" width="700" height="300" class="hidden"></canvas>
+      <div class="month-legend">
+        <span class="legend-dot" style="background:var(--sunrise)"></span> Sunrise
+        <span class="legend-dot" style="background:var(--gold); margin-left:16px"></span> Sunset
+        <span class="legend-dot" style="background:rgba(255,255,255,0.15); margin-left:16px"></span> Daylight window
+      </div>
+    </div>
+
+    <footer class="footer">
+      Powered by <a href="https://developer.mozilla.org/en-US/docs/Web/API/Geolocation_API" target="_blank" rel="noopener">Browser Geolocation</a>,
+      <a href="https://nominatim.openstreetmap.org" target="_blank" rel="noopener">Nominatim</a>
+      &amp; <a href="https://sunrisesunset.io" target="_blank" rel="noopener">sunrisesunset.io</a>
+      · Data refreshes at midnight
+    </footer>
+  </div>
+
+  <!-- Error overlay (shown on failure) -->
+  <div class="error-overlay hidden" id="errorOverlay">
+    <div class="error-box">
+      <div class="error-icon">⚠️</div>
+      <strong>Ra could not rise</strong>
+      <p id="errorMsg"></p>
+      <button class="retry-btn" id="retryBtn">Try Again</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
